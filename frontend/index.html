@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CrowdPulse — Multi-Agent Social Simulation Engine</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">🌊</div>
+        <div>
+          <h1>CrowdPulse</h1>
+          <p class="brand-sub">AI Swarm Simulation</p>
+        </div>
+      </div>
+
+      <button id="btn-new-sim" class="btn btn-primary btn-full">+ New Simulation</button>
+
+      <div class="sidebar-section">
+        <div class="section-label">Gemini Settings</div>
+        <div id="server-key-status" class="key-status">Checking backend...</div>
+        <label class="field-label" for="api-key-input">API Key Override (optional)</label>
+        <input
+          id="api-key-input"
+          type="password"
+          class="input"
+          placeholder="Uses .env key if left blank"
+          autocomplete="off"
+        />
+        <label class="field-label" for="model-select">Model</label>
+        <select id="model-select" class="input">
+          <option value="gemini-2.5-flash">gemini-2.5-flash (Fast)</option>
+          <option value="gemini-2.5-pro">gemini-2.5-pro (Deep)</option>
+          <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+        </select>
+      </div>
+
+      <div class="sidebar-section sidebar-sims">
+        <div class="section-label">Saved Simulations</div>
+        <div id="sim-list" class="sim-list">
+          <div class="empty-hint">No simulations yet.</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-area">
+      <!-- Toast Notification Banner -->
+      <div id="toast" class="toast hidden"></div>
+
+      <!-- View 1: Create New Simulation -->
+      <section id="view-create" class="create-view">
+        <div class="hero-card">
+          <span class="pill pill-accent">FastAPI + Async Gemini + SSE Streaming</span>
+          <h2>Simulate how a crowd reacts before it happens.</h2>
+          <p class="hero-desc">
+            Enter any scenario, policy announcement, or breaking news. CrowdPulse generates a
+            diverse population of AI personas, lets them debate across rounds in real time, tracks
+            interaction networks, and synthesizes a predictive report.
+          </p>
+
+          <div class="presets">
+            <span class="preset-label">Try a preset:</span>
+            <button class="chip" data-preset="A popular coffee chain announces it is replacing half of its baristas with robotic arms while raising drink prices by 15%.">
+              🤖 Robot Baristas &amp; Price Hike
+            </button>
+            <button class="chip" data-preset="A city government proposes a mandatory 4-day workweek for all companies with more than 50 employees starting next quarter.">
+              📅 Mandatory 4-Day Workweek
+            </button>
+            <button class="chip" data-preset="A major university announces a total ban on smartphones and AI coding assistants in all undergraduate exams and lecture halls.">
+              🎓 Campus Smartphone &amp; AI Ban
+            </button>
+          </div>
+
+          <label class="field-label" for="topic-input">Scenario / Seed News</label>
+          <textarea
+            id="topic-input"
+            class="textarea"
+            rows="4"
+            placeholder="Describe the event, announcement, or hypothesis you want to test..."
+          ></textarea>
+
+          <div class="create-controls">
+            <div class="slider-group">
+              <label class="field-label" for="agent-count-input">
+                AI Personas: <strong id="agent-count-value">6</strong>
+              </label>
+              <input id="agent-count-input" type="range" min="3" max="12" value="6" />
+            </div>
+            <button id="btn-launch-sim" class="btn btn-primary btn-lg">
+              ✨ Generate Cast &amp; Launch World
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- View 2: Active Simulation Workspace -->
+      <section id="view-dashboard" class="dashboard-view hidden">
+        <header class="dash-header">
+          <div class="dash-title-wrap">
+            <div class="dash-meta">
+              <span id="badge-round" class="pill pill-accent">Round 0</span>
+              <span id="badge-sentiment" class="pill">Sentiment: 0.00</span>
+              <span id="badge-agents" class="pill">0 Agents</span>
+            </div>
+            <h2 id="sim-topic-title" class="dash-title"></h2>
+          </div>
+
+          <div class="dash-actions">
+            <button id="btn-open-whatif" class="btn btn-secondary">⚡ Inject What-If</button>
+            <button id="btn-run-round" class="btn btn-primary">▶ Run Next Round</button>
+          </div>
+        </header>
+
+        <!-- Live SSE Streaming Progress Bar -->
+        <div id="stream-progress" class="stream-progress hidden">
+          <div class="stream-progress-top">
+            <span id="stream-progress-text">Streaming agent reactions...</span>
+            <span id="stream-progress-count">0 / 0</span>
+          </div>
+          <div class="progress-track">
+            <div id="stream-progress-bar" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <!-- Tabs -->
+        <nav class="tabs">
+          <button class="tab active" data-tab="feed">📣 Live Feed</button>
+          <button class="tab" data-tab="graph">🕸️ Network Graph</button>
+          <button class="tab" data-tab="cast">👥 Cast &amp; Memory</button>
+          <button class="tab" data-tab="report">📊 Prediction Report</button>
+          <button class="tab" data-tab="chat">💬 Interview Agent</button>
+        </nav>
+
+        <!-- Tab 1: Live Feed + Sentiment Sidebar -->
+        <div id="tab-feed" class="tab-panel active">
+          <div class="feed-layout">
+            <div class="feed-column">
+              <div id="feed-list" class="feed-list"></div>
+            </div>
+            <aside class="insights-column">
+              <div class="card">
+                <h3>Sentiment Trajectory</h3>
+                <div id="sentiment-chart" class="chart-box"></div>
+              </div>
+              <div class="card">
+                <h3>Active Personas</h3>
+                <div id="mini-cast-list" class="mini-cast-list"></div>
+              </div>
+            </aside>
+          </div>
+        </div>
+
+        <!-- Tab 2: Interactive Relationship Network Graph -->
+        <div id="tab-graph" class="tab-panel hidden">
+          <div class="graph-layout">
+            <div class="card graph-canvas-card">
+              <div class="card-head">
+                <h3>Interaction &amp; Influence Graph</h3>
+                <span class="muted">Click any node to inspect memories</span>
+              </div>
+              <div id="network-graph" class="graph-box"></div>
+            </div>
+            <div class="card graph-inspector">
+              <h3>Node Inspector</h3>
+              <div id="graph-inspector-body" class="empty-hint">
+                Select an agent node on the graph to view their profile, sentiment, and recent memories.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Cast & Memory -->
+        <div id="tab-cast" class="tab-panel hidden">
+          <div id="cast-grid" class="cast-grid"></div>
+        </div>
+
+        <!-- Tab 4: Prediction Report -->
+        <div id="tab-report" class="tab-panel hidden">
+          <div class="card report-card">
+            <div class="card-head">
+              <h3>ReportAgent Analysis</h3>
+              <button id="btn-generate-report" class="btn btn-primary">
+                📝 Generate / Refresh Report
+              </button>
+            </div>
+            <div id="report-content" class="markdown-body">
+              <p class="empty-hint">
+                Run at least one simulation round, then click <strong>Generate / Refresh Report</strong>
+                to synthesize emergent trends and recommendations.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 5: Direct Agent Interview -->
+        <div id="tab-chat" class="tab-panel hidden">
+          <div class="card chat-card">
+            <div class="chat-header">
+              <label class="field-label" for="chat-agent-select">Interview Character:</label>
+              <select id="chat-agent-select" class="input chat-select"></select>
+            </div>
+            <div id="chat-messages" class="chat-messages"></div>
+            <form id="chat-form" class="chat-form">
+              <input
+                id="chat-input"
+                type="text"
+                class="input"
+                placeholder="Ask why they took their stance or how they felt about a specific event..."
+                autocomplete="off"
+              />
+              <button id="btn-send-chat" type="submit" class="btn btn-primary">Send</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- What-If Event Injection Modal -->
+  <div id="whatif-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3>⚡ Inject a "What-If" Breaking Event</h3>
+      <p class="muted">
+        Drop a surprise twist directly into the feed. On the next round, every AI persona will react
+        to it.
+      </p>
+      <textarea
+        id="whatif-input"
+        class="textarea"
+        rows="3"
+        placeholder="e.g., The CEO publishes an apology and rolls back half of the price increase."
+      ></textarea>
+      <div class="modal-actions">
+        <button id="btn-cancel-whatif" class="btn btn-secondary">Cancel</button>
+        <button id="btn-confirm-whatif" class="btn btn-primary">Drop Into Feed</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
